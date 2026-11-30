@@ -35,6 +35,9 @@ const EMAILED_FILE = process.env.GUEST_EMAIL_LOG || "state/emailedGuests.json";
 // reservation's extranet conversation (Booking.com …@guest.booking.com, Agoda …@agoda-messaging.com,
 // Expedia …@m.expediapartnercentral.com).
 const isEmailChannel = (r) => /booking\.?com|agoda|expedia/i.test(r.channel && r.channel.name);
+// Generic addresses an OTA sometimes returns instead of the guest's: never email these.
+const BLOCKED_GUEST_EMAILS = new Set(["cs_suppliers@agoda.com"]);
+const isBlockedEmail = (e) => BLOCKED_GUEST_EMAILS.has(String(e || "").trim().toLowerCase());
 // Extra line under a cancellation whose guest was emailed (the email lands in the
 // reservation's extranet conversation). Not-emailed ones get nothing.
 const EMAILED_NOTE = "\n   ✉️ Đã hỏi thăm khách trên Extranet";
@@ -415,13 +418,17 @@ function salesSections(perRoom, avail) {
 
   // Email the Booking.com / Agoda / Expedia guests BEFORE the cancellations report, so each line can say
   // whether it went out. A failure never blocks the report — it becomes a ⚠️ line.
-  const emailStatus = new Map();   // sourceId -> "sent" | "dry-run" | "failed"
+  const emailStatus = new Map();   // sourceId -> "sent" | "dry-run" | "skipped" | "failed"
   for (const c of cancellations.filter((x) => x.emailed)) {
     if (emailedSet.has(c.sourceId)) { emailStatus.set(c.sourceId, "sent"); continue; }   // earlier attempt of this run
     const g = guests.get(c.sourceId);
     if (!g || g.error) {
       console.log(`✉️ ${c.sourceId}: couldn't get the guest email — ${g ? g.error : "not revealed"}`);
       emailStatus.set(c.sourceId, "failed"); continue;
+    }
+    if (isBlockedEmail(g.email)) {
+      console.log(`✉️ ${c.sourceId}: skipped — ${g.email} is a generic OTA address, not the guest's`);
+      emailStatus.set(c.sourceId, "skipped"); continue;
     }
     const name = `${g.firstName} ${g.lastName}`.trim() || "Guest";
     if (GUEST_EMAIL_MODE !== "live") {

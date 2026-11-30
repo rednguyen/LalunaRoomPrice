@@ -402,7 +402,9 @@ For each **new Booking.com, Agoda or Expedia cancellation**, the report emails t
    `SM_DEVICE_TRUST=manual` (VPS: the "Trust VPS in SiteMinder" workflow). Booking.com gives a
    relay address (`…@guest.booking.com`); Agoda gives `…@agoda-messaging.com`; Expedia gives
    `…@m.expediapartnercentral.com`. The channel check is `isEmailChannel` in `report.js`
-   (channel name matches `booking.com`, `agoda` or `expedia`).
+   (channel name matches `booking.com`, `agoda` or `expedia`). Agoda sometimes returns the generic
+   `cs_suppliers@agoda.com` instead of the guest's relay address; addresses in
+   `BLOCKED_GUEST_EMAILS` (`report.js`) are never emailed and get no ✉️ note.
 2. **Send** (`src/gmailSend.js`) via Gmail SMTP with an App Password from
    `hoianlaluna@gmail.com`, the address Booking.com and Agoda accept (verified by hand for both: an
    email to a cancelled reservation's relay address lands in its extranet conversation). Expedia
