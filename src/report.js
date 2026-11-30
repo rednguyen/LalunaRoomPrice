@@ -5,7 +5,7 @@
 //         sourceId (rolling last 100). A booking reports once; later modifications of an
 //         already-reported booking are skipped by the dedupe (seen) check.
 // Step 3: cancellations (by cancellation date), deduped as "<sourceId>|C".
-//         New Booking.com / Agoda cancellations: reveal the guest's relay email and send the
+//         New Booking.com / Agoda / Expedia cancellations: reveal the guest's relay email and send the
 //         feedback email (cancellationEmail.txt) — see GUEST_EMAIL_MODE below.
 // Step 4: Travel Agent bookings from the TA API (latest 10), deduped in their own log
 //         (src/taSales.js) -> a separate "Báo Cáo TA & FIT Sales" report, same layout.
@@ -20,7 +20,7 @@ const { revealGuestEmail } = require("./siteminderGuest");
 const gmail = require("./gmailSend");
 const ta = require("./taSales");
 
-// Cancellation feedback emails (Booking.com + Agoda). Needs the trusted SiteMinder
+// Cancellation feedback emails (Booking.com + Agoda + Expedia). Needs the trusted SiteMinder
 // browser profile (SM_PROFILE_DIR) to reveal emails; without it the feature is inactive
 // and the report is unchanged.
 //   off = never   ·   dry-run (default) = reveal + build the email, don't send   ·   live = send
@@ -31,9 +31,10 @@ const GUEST_EMAIL_ACTIVE = !!process.env.SM_PROFILE_DIR && GUEST_EMAIL_MODE !== 
 // (Emailed guests are still logged — they really were emailed.)
 const SAVE_SEEN = String(process.env.REPORT_NO_SAVE).toLowerCase() !== "true";
 const EMAILED_FILE = process.env.GUEST_EMAIL_LOG || "state/emailedGuests.json";
-// Channels whose guests get the email: both give a relay address that lands in the
-// reservation's extranet conversation (Booking.com …@guest.booking.com, Agoda …@agoda-messaging.com).
-const isEmailChannel = (r) => /booking\.?com|agoda/i.test(r.channel && r.channel.name);
+// Channels whose guests get the email: each gives a relay address that lands in the
+// reservation's extranet conversation (Booking.com …@guest.booking.com, Agoda …@agoda-messaging.com,
+// Expedia …@m.expediapartnercentral.com).
+const isEmailChannel = (r) => /booking\.?com|agoda|expedia/i.test(r.channel && r.channel.name);
 // Extra line under a cancellation whose guest was emailed (the email lands in the
 // reservation's extranet conversation). Not-emailed ones get nothing.
 const EMAILED_NOTE = "\n   ✉️ Đã hỏi thăm khách trên Extranet";
@@ -412,7 +413,7 @@ function salesSections(perRoom, avail) {
   }
   if (SAVE_SEEN && newTaIds.length) ta.saveSeenTa([...taSeen, ...newTaIds]);
 
-  // Email the Booking.com / Agoda guests BEFORE the cancellations report, so each line can say
+  // Email the Booking.com / Agoda / Expedia guests BEFORE the cancellations report, so each line can say
   // whether it went out. A failure never blocks the report — it becomes a ⚠️ line.
   const emailStatus = new Map();   // sourceId -> "sent" | "dry-run" | "failed"
   for (const c of cancellations.filter((x) => x.emailed)) {
