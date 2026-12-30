@@ -19,14 +19,20 @@ const CFG = {
 const configured = () => !!(CFG.user && CFG.pass);
 
 // ---- template: first line "Subject: …", a blank line, then the body ({guestName}) ----
-function renderTemplate(vars) {
+// noHtmlSymbols (Expedia): Expedia's messaging shows plain text as if it were HTML, escaped, so
+// guests saw "&amp;" and "&#39;" (2026-12-30). That version has "and" for "&" and a curly
+// apostrophe for "'".
+function renderTemplate(vars, { noHtmlSymbols = false } = {}) {
   const raw = fs.readFileSync(CFG.templateFile, "utf8").replace(/\r\n/g, "\n");
   const [head, ...rest] = raw.split("\n\n");
   const m = /^Subject:\s*(.+)$/m.exec(head);
   if (!m) throw new Error(`${CFG.templateFile}: first line must be "Subject: …"`);
-  const fill = (s) => s.replace(/\{(\w+)\}/g, (all, k) => (vars[k] != null ? String(vars[k]) : all));
+  const plain = (s) => (noHtmlSymbols ? s.replace(/[ \t]*&[ \t]*/g, " and ").replace(/'/g, "\u2019") : s);
+  const fill = (s) => plain(s.replace(/\{(\w+)\}/g, (all, k) => (vars[k] != null ? String(vars[k]) : all)));
   return { subject: fill(m[1].trim()), text: fill(rest.join("\n\n").trim()) + "\n" };
 }
+const EXPEDIA_RELAY = /@(.+\.)?m\.expediapartnercentral\.com$/i;
+const isExpediaRelay = (email) => EXPEDIA_RELAY.test(String(email || "").trim());
 
 let transport;
 // Resolves once Gmail has ACCEPTED the message (returns its id); throws otherwise.
@@ -52,7 +58,7 @@ async function test(to) {
   transport.close();
 }
 
-module.exports = { sendEmail, renderTemplate, configured };
+module.exports = { sendEmail, renderTemplate, isExpediaRelay, configured };
 
 if (require.main === module) {
   const i = process.argv.indexOf("--test");

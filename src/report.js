@@ -439,7 +439,7 @@ function salesSections(perRoom, avail) {
       // GUEST_EMAIL_TEST_TO: end-to-end test — the email goes to that address instead of the
       // guest, and isn't logged as sent (so the real guest can still be emailed later).
       const testTo = process.env.GUEST_EMAIL_TEST_TO;
-      await gmail.sendEmail({ to: testTo || g.email, ...gmail.renderTemplate({ guestName: name }) });
+      await gmail.sendEmail({ to: testTo || g.email, ...gmail.renderTemplate({ guestName: name }, { noHtmlSymbols: gmail.isExpediaRelay(g.email) }) });
       if (!testTo) logEmailed(c.sourceId);
       console.log(`✉️ ${c.sourceId}: emailed ${testTo ? `TEST ADDRESS instead of ${maskEmail(g.email)}` : maskEmail(g.email)}`);
       emailStatus.set(c.sourceId, "sent");
